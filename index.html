@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CloudVault</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0b0b16;
+    --bg2: #12121f;
+    --bg3: #1a1a2e;
+    --border: rgba(255,255,255,0.08);
+    --text: #e2e8f0;
+    --muted: rgba(255,255,255,0.38);
+    --accent: #6366f1;
+    --accent2: #8b5cf6;
+    --success: #10b981;
+    --danger: #ef4444;
+    --warn: #f59e0b;
+  }
+
+  body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* ── AUTH ── */
+  #auth-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #0b0b16 0%, #1a1a2e 60%, #0d1b2a 100%); }
+  .auth-box { width: 400px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 40px 36px; backdrop-filter: blur(20px); }
+  .auth-logo { text-align: center; margin-bottom: 28px; }
+  .auth-logo .icon { font-size: 44px; }
+  .auth-logo h1 { font-size: 26px; font-weight: 700; color: #fff; margin-top: 6px; }
+  .auth-logo p { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .tab-switch { display: flex; background: rgba(255,255,255,0.06); border-radius: 10px; padding: 4px; margin-bottom: 24px; gap: 4px; }
+  .tab-switch button { flex: 1; padding: 8px 0; border: none; border-radius: 7px; cursor: pointer; font-size: 13px; font-weight: 500; transition: all .2s; background: transparent; color: var(--muted); }
+  .tab-switch button.active { background: rgba(99,102,241,0.75); color: #fff; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 6px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; }
+  .field input { width: 100%; padding: 11px 14px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; color: #fff; font-size: 14px; outline: none; transition: border-color .2s; }
+  .field input:focus { border-color: rgba(99,102,241,0.6); }
+  .err-msg { background: rgba(239,68,68,0.13); border: 1px solid rgba(239,68,68,0.3); border-radius: 8px; padding: 10px 14px; color: #fca5a5; font-size: 13px; margin-bottom: 14px; display: none; }
+  .err-msg.show { display: block; }
+  .btn-primary { width: 100%; padding: 12px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border: none; border-radius: 10px; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; letter-spacing: .3px; transition: opacity .15s; }
+  .btn-primary:hover { opacity: .9; }
+
+  /* ── APP LAYOUT ── */
+  #app-screen { display: none; min-height: 100vh; flex-direction: row; }
+  #app-screen.visible { display: flex; }
+
+  /* Sidebar */
+  .sidebar { width: 230px; flex-shrink: 0; background: var(--bg2); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 22px 14px; }
+  .sidebar-logo { display: flex; align-items: center; gap: 10px; padding-left: 8px; margin-bottom: 30px; }
+  .sidebar-logo span { font-size: 22px; }
+  .sidebar-logo h2 { font-size: 17px; font-weight: 700; color: #fff; }
+  .nav-btn { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: transparent; border: none; border-radius: 10px; color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 500; text-align: left; margin-bottom: 4px; transition: all .15s; }
+  .nav-btn:hover { background: rgba(255,255,255,0.05); color: var(--text); }
+  .nav-btn.active { background: rgba(99,102,241,0.18); color: #a5b4fc; }
+  .nav-btn .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+  .nav-btn .badge { margin-left: auto; background: rgba(99,102,241,0.28); color: #a5b4fc; font-size: 11px; padding: 2px 7px; border-radius: 20px; font-weight: 600; }
+  .sidebar-footer { margin-top: auto; }
+  .storage-bar-wrap { padding: 12px; background: rgba(255,255,255,0.04); border-radius: 10px; margin-bottom: 10px; }
+  .storage-bar-wrap p.label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 8px; }
+  .storage-bar { height: 4px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; margin-bottom: 6px; }
+  .storage-bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 4px; transition: width .4s; }
+  .storage-bar-wrap p.val { font-size: 12px; color: var(--muted); }
+  .user-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: rgba(255,255,255,0.04); border-radius: 10px; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #fff; flex-shrink: 0; }
+  .user-info p:first-child { font-size: 13px; font-weight: 500; color: var(--text); }
+  .user-info p:last-child { font-size: 11px; color: var(--muted); }
+  .logout-btn { margin-left: auto; background: none; border: none; color: var(--muted); cursor: pointer; font-size: 18px; line-height: 1; padding: 2px; }
+  .logout-btn:hover { color: var(--danger); }
+
+  /* Main content */
+  .main { flex: 1; padding: 28px 32px; overflow-y: auto; }
+  .main-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 22px; }
+  .main-header h2 { font-size: 22px; font-weight: 700; color: #fff; }
+  .main-header p { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .btn-add { padding: 10px 20px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border: none; border-radius: 10px; color: #fff; font-weight: 600; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+  .btn-add:hover { opacity: .9; }
+
+  /* Search + filters */
+  .toolbar { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+  .search-wrap { flex: 1; min-width: 200px; position: relative; }
+  .search-wrap input { width: 100%; padding: 9px 14px 9px 36px; background: rgba(255,255,255,0.06); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-size: 13px; outline: none; }
+  .search-wrap::before { content: "🔍"; position: absolute; left: 11px; top: 50%; transform: translateY(-50%); font-size: 13px; pointer-events: none; }
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; }
+  .filter-btn { padding: 8px 13px; background: rgba(255,255,255,0.05); border: 1px solid var(--border); border-radius: 8px; color: var(--muted); cursor: pointer; font-size: 12px; font-weight: 500; transition: all .15s; }
+  .filter-btn:hover { border-color: rgba(99,102,241,0.4); color: var(--text); }
+  .filter-btn.active { background: rgba(99,102,241,0.18); border-color: rgba(99,102,241,0.5); color: #a5b4fc; }
+
+  /* Drop zone */
+  .dropzone { border: 2px dashed rgba(255,255,255,0.1); border-radius: 14px; padding: 28px 20px; text-align: center; margin-bottom: 24px; cursor: pointer; transition: all .2s; }
+  .dropzone:hover, .dropzone.drag-over { border-color: var(--accent); background: rgba(99,102,241,0.06); }
+  .dropzone .dz-icon { font-size: 30px; margin-bottom: 6px; }
+  .dropzone p { color: var(--muted); font-size: 13px; }
+  .dropzone strong { color: var(--text); }
+
+  /* Progress bar */
+  .upload-progress { background: rgba(255,255,255,0.05); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; display: none; }
+  .upload-progress.show { display: block; }
+  .upload-progress .prog-label { font-size: 13px; margin-bottom: 8px; color: var(--muted); }
+  .prog-bar { height: 6px; background: rgba(255,255,255,0.08); border-radius: 6px; overflow: hidden; }
+  .prog-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 6px; width: 0%; transition: width .3s; }
+
+  /* File grid */
+  .file-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 14px; }
+  .file-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; transition: border-color .2s, transform .15s; }
+  .file-card:hover { border-color: rgba(99,102,241,0.4); transform: translateY(-1px); }
+  .file-thumb { height: 110px; background: rgba(255,255,255,0.03); display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; position: relative; }
+  .file-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .file-thumb .thumb-icon { font-size: 42px; }
+  .file-thumb .play-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .2s; font-size: 28px; }
+  .file-card:hover .play-overlay { opacity: 1; }
+  .file-body { padding: 10px 12px; }
+  .file-name { font-size: 12px; font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 2px; }
+  .file-meta { font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+  .file-shared-tag { font-size: 11px; color: #a5b4fc; margin-bottom: 6px; }
+  .file-actions { display: flex; gap: 6px; }
+  .act-btn { flex: 1; padding: 6px 0; border: none; border-radius: 7px; cursor: pointer; font-size: 13px; transition: opacity .15s; }
+  .act-btn:hover { opacity: .8; }
+  .act-dl  { background: rgba(255,255,255,0.08); color: var(--text); }
+  .act-share { background: rgba(99,102,241,0.2); color: #a5b4fc; }
+  .act-del  { background: rgba(239,68,68,0.12); color: #fca5a5; }
+  .file-date { font-size: 10px; color: rgba(255,255,255,0.2); margin-top: 7px; }
+
+  /* Empty state */
+  .empty { text-align: center; padding: 70px 20px; color: var(--muted); }
+  .empty .empty-icon { font-size: 52px; margin-bottom: 12px; }
+  .empty p { font-size: 14px; }
+
+  /* ── MODALS ── */
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 500; display: flex; align-items: center; justify-content: center; padding: 20px; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .modal-backdrop.open { opacity: 1; pointer-events: all; }
+  .modal { background: var(--bg3); border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 26px; width: 100%; max-width: 400px; transform: scale(.95); transition: transform .2s; }
+  .modal-backdrop.open .modal { transform: scale(1); }
+  .modal h3 { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+  .modal .subtitle { font-size: 13px; color: var(--muted); margin-bottom: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .share-list { margin-bottom: 14px; }
+  .share-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; background: rgba(255,255,255,0.05); border-radius: 8px; margin-bottom: 6px; }
+  .share-row span { font-size: 13px; }
+  .share-row button { background: none; border: none; color: var(--danger); cursor: pointer; font-size: 12px; }
+  .modal input { width: 100%; padding: 10px 12px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; color: #fff; font-size: 13px; outline: none; margin-bottom: 6px; }
+  .modal input:focus { border-color: rgba(99,102,241,0.5); }
+  .modal .modal-err { color: #fca5a5; font-size: 12px; margin-bottom: 10px; min-height: 18px; }
+  .modal .modal-btns { display: flex; gap: 10px; margin-top: 2px; }
+  .modal .btn-cancel { flex: 1; padding: 10px; background: rgba(255,255,255,0.07); border: 1px solid var(--border); border-radius: 8px; color: var(--text); cursor: pointer; font-size: 13px; }
+  .modal .btn-confirm { flex: 1; padding: 10px; background: var(--accent); border: none; border-radius: 8px; color: #fff; cursor: pointer; font-size: 13px; font-weight: 500; }
+  .autocomplete { background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 8px; display: none; }
+  .autocomplete.show { display: block; }
+  .autocomplete-item { padding: 9px 12px; font-size: 13px; cursor: pointer; transition: background .1s; }
+  .autocomplete-item:hover { background: rgba(99,102,241,0.15); color: #a5b4fc; }
+
+  /* Preview modal */
+  .preview-modal { max-width: 860px; padding: 0; overflow: hidden; }
+  .preview-header { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .preview-header span { font-size: 14px; font-weight: 500; }
+  .preview-header button { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 22px; line-height: 1; }
+  .preview-body { padding: 20px; min-height: 200px; display: flex; align-items: center; justify-content: center; max-height: 65vh; overflow: auto; }
+  .preview-body img, .preview-body video { max-width: 100%; max-height: 60vh; border-radius: 8px; }
+  .preview-body audio { width: 100%; }
+
+  /* Toast */
+  #toast { position: fixed; bottom: 24px; right: 24px; z-index: 9000; display: flex; flex-direction: column; gap: 8px; }
+  .toast-item { padding: 12px 18px; border-radius: 10px; font-size: 13px; font-weight: 500; color: #fff; animation: slideIn .3s ease; box-shadow: 0 4px 20px rgba(0,0,0,0.4); }
+  .toast-item.success { background: var(--success); }
+  .toast-item.error   { background: var(--danger); }
+  .toast-item.info    { background: var(--accent); }
+  @keyframes slideIn { from { transform: translateX(80px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+  /* Loading spinner */
+  .spinner { display: inline-block; width: 20px; height: 20px; border: 2px solid rgba(255,255,255,0.1); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- AUTH -->
+<div id="auth-screen">
+  <div class="auth-box">
+    <div class="auth-logo">
+      <div class="icon">☁️</div>
+      <h1>CloudVault</h1>
+      <p>Stockage &amp; partage de fichiers</p>
+    </div>
+    <div class="tab-switch">
+      <button class="active" onclick="setAuthMode('login')">Connexion</button>
+      <button onclick="setAuthMode('register')">Créer un compte</button>
+    </div>
+    <div id="auth-form">
+      <div class="field"><label>Nom d'utilisateur</label><input id="f-username" placeholder="ex: alice" autocomplete="username"></div>
+      <div class="field"><label>Mot de passe</label><input id="f-password" type="password" placeholder="••••••••" autocomplete="current-password"></div>
+      <div class="field" id="confirm-wrap" style="display:none"><label>Confirmer le mot de passe</label><input id="f-confirm" type="password" placeholder="••••••••"></div>
+      <div class="err-msg" id="auth-err"></div>
+      <button class="btn-primary" id="auth-submit">Se connecter</button>
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app-screen">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-logo"><span>☁️</span><h2>CloudVault</h2></div>
+    <button class="nav-btn active" onclick="setView('my')" id="nav-my">
+      <span class="nav-icon">📂</span> Mes fichiers <span class="badge" id="badge-my"></span>
+    </button>
+    <button class="nav-btn" onclick="setView('shared')" id="nav-shared">
+      <span class="nav-icon">📨</span> Fichiers reçus <span class="badge" id="badge-shared"></span>
+    </button>
+    <div class="sidebar-footer">
+      <div class="storage-bar-wrap">
+        <p class="label">Stockage utilisé</p>
+        <div class="storage-bar"><div class="storage-bar-fill" id="storage-fill" style="width:0%"></div></div>
+        <p class="val" id="storage-val">0 o / illimité</p>
+      </div>
+      <div class="user-card">
+        <div class="avatar" id="user-avatar">?</div>
+        <div class="user-info">
+          <p id="user-display">…</p>
+          <p>connecté</p>
+        </div>
+        <button class="logout-btn" onclick="logout()" title="Déconnexion">⏻</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="main-header">
+      <div>
+        <h2 id="view-title">Mes fichiers</h2>
+        <p id="view-count">0 fichier</p>
+      </div>
+      <button class="btn-add" id="btn-add-files" onclick="document.getElementById('file-input').click()">
+        <span style="font-size:16px">+</span> Ajouter
+      </button>
+    </div>
+
+    <div class="toolbar">
+      <div class="search-wrap">
+        <input type="text" id="search-input" placeholder="Rechercher un fichier…" oninput="applyFilters()">
+      </div>
+      <div class="filters">
+        <button class="filter-btn active" onclick="setFilter('all',this)">Tous</button>
+        <button class="filter-btn" onclick="setFilter('image',this)">🖼 Images</button>
+        <button class="filter-btn" onclick="setFilter('video',this)">🎬 Vidéos</button>
+        <button class="filter-btn" onclick="setFilter('audio',this)">🎵 Audio</button>
+        <button class="filter-btn" onclick="setFilter('doc',this)">📄 Docs</button>
+      </div>
+    </div>
+
+    <div class="dropzone" id="dropzone" onclick="document.getElementById('file-input').click()">
+      <div class="dz-icon">📤</div>
+      <p><strong>Glissez-déposez</strong> vos fichiers ici ou <strong>cliquez</strong> pour sélectionner</p>
+      <p style="margin-top:4px;font-size:12px">Images, vidéos, audio, documents — max 100 Mo/fichier</p>
+    </div>
+    <input type="file" id="file-input" multiple style="display:none" onchange="uploadFiles(this.files)">
+
+    <div class="upload-progress" id="upload-progress">
+      <p class="prog-label" id="prog-label">Chargement…</p>
+      <div class="prog-bar"><div class="prog-fill" id="prog-fill"></div></div>
+    </div>
+
+    <div class="file-grid" id="file-grid"></div>
+    <div class="empty" id="empty-state" style="display:none">
+      <div class="empty-icon" id="empty-icon">📂</div>
+      <p id="empty-msg">Aucun fichier pour l'instant.</p>
+    </div>
+  </div>
+</div>
+
+<!-- Share Modal -->
+<div class="modal-backdrop" id="share-modal">
+  <div class="modal">
+    <h3>Partager le fichier</h3>
+    <p class="subtitle" id="share-filename">—</p>
+    <div class="share-list" id="share-list"></div>
+    <input type="text" id="share-input" placeholder="Nom d'utilisateur destinataire" oninput="searchUsers()" autocomplete="off">
+    <div class="autocomplete" id="autocomplete"></div>
+    <div class="modal-err" id="share-err"></div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal('share-modal')">Annuler</button>
+      <button class="btn-confirm" onclick="confirmShare()">Partager ↗</button>
+    </div>
+  </div>
+</div>
+
+<!-- Preview Modal -->
+<div class="modal-backdrop" id="preview-modal">
+  <div class="modal preview-modal">
+    <div class="preview-header">
+      <span id="preview-name">—</span>
+      <button onclick="closeModal('preview-modal')">×</button>
+    </div>
+    <div class="preview-body" id="preview-body"></div>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div id="toast"></div>
+
+<script>
+const API = '';  // same origin
+let token = localStorage.getItem('cv_token') || '';
+let currentUser = null;
+let myFiles = [];
+let sharedFiles = [];
+let currentView = 'my';
+let currentFilter = 'all';
+let currentShareFileId = null;
+let currentShares = [];
+
+// ── UTILS ─────────────────────────────────────────────────────────────────────
+
+function fmt(bytes) {
+  if (bytes < 1024) return bytes + ' o';
+  if (bytes < 1024**2) return (bytes/1024).toFixed(1) + ' Ko';
+  if (bytes < 1024**3) return (bytes/1024**2).toFixed(1) + ' Mo';
+  return (bytes/1024**3).toFixed(2) + ' Go';
+}
+
+function fdate(iso) {
+  return new Date(iso).toLocaleDateString('fr-FR', {day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
+}
+
+function fileIcon(type) {
+  if (type.startsWith('image/')) return '🖼';
+  if (type.startsWith('video/')) return '🎬';
+  if (type.startsWith('audio/')) return '🎵';
+  if (type.includes('pdf')) return '📄';
+  if (type.includes('zip')||type.includes('rar')||type.includes('tar')) return '🗜';
+  if (type.includes('word')||type.includes('document')) return '📝';
+  if (type.includes('sheet')||type.includes('excel')) return '📊';
+  return '📁';
+}
+
+function toast(msg, type='success') {
+  const el = document.createElement('div');
+  el.className = `toast-item ${type}`;
+  el.textContent = (type==='success'?'✓ ':type==='error'?'✕ ':'ℹ ') + msg;
+  document.getElementById('toast').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+async function api(method, path, body, isForm=false) {
+  const opts = { method, headers: { Authorization: `Bearer ${token}` } };
+  if (body && !isForm) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+  if (isForm) opts.body = body;
+  const r = await fetch(API + path, opts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || 'Erreur serveur');
+  return data;
+}
+
+// ── AUTH ──────────────────────────────────────────────────────────────────────
+
+let authMode = 'login';
+
+function setAuthMode(m) {
+  authMode = m;
+  document.querySelectorAll('.tab-switch button').forEach((b,i) => b.classList.toggle('active', (m==='login'&&i===0)||(m==='register'&&i===1)));
+  document.getElementById('confirm-wrap').style.display = m==='register' ? 'block' : 'none';
+  document.getElementById('auth-submit').textContent = m==='login' ? 'Se connecter' : 'Créer le compte';
+  document.getElementById('auth-err').classList.remove('show');
+}
+
+document.getElementById('auth-submit').addEventListener('click', async () => {
+  const username = document.getElementById('f-username').value.trim();
+  const password = document.getElementById('f-password').value;
+  const confirm  = document.getElementById('f-confirm').value;
+  const errEl = document.getElementById('auth-err');
+  errEl.classList.remove('show');
+
+  if (!username || !password) { errEl.textContent='Remplissez tous les champs.'; errEl.classList.add('show'); return; }
+  if (authMode==='register' && password!==confirm) { errEl.textContent='Les mots de passe ne correspondent pas.'; errEl.classList.add('show'); return; }
+
+  try {
+    const data = await api('POST', `/api/auth/${authMode}`, { username, password });
+    token = data.token;
+    currentUser = data.user;
+    localStorage.setItem('cv_token', token);
+    startApp();
+  } catch(e) {
+    errEl.textContent = e.message;
+    errEl.classList.add('show');
+  }
+});
+
+['f-username','f-password','f-confirm'].forEach(id => {
+  document.getElementById(id)?.addEventListener('keydown', e => { if(e.key==='Enter') document.getElementById('auth-submit').click(); });
+});
+
+// ── APP INIT ──────────────────────────────────────────────────────────────────
+
+async function startApp() {
+  try {
+    currentUser = await api('GET', '/api/users/me');
+  } catch { logout(); return; }
+
+  document.getElementById('auth-screen').style.display = 'none';
+  document.getElementById('app-screen').classList.add('visible');
+  document.getElementById('user-display').textContent = currentUser.username;
+  document.getElementById('user-avatar').textContent = currentUser.username[0].toUpperCase();
+
+  await loadAll();
+  setupDragDrop();
+}
+
+async function loadAll() {
+  await Promise.all([loadMyFiles(), loadSharedFiles()]);
+  updateStorage();
+}
+
+async function loadMyFiles() {
+  myFiles = await api('GET', '/api/files');
+  if (currentView==='my') renderFiles();
+  document.getElementById('badge-my').textContent = myFiles.length || '';
+}
+
+async function loadSharedFiles() {
+  sharedFiles = await api('GET', '/api/files/shared');
+  if (currentView==='shared') renderFiles();
+  document.getElementById('badge-shared').textContent = sharedFiles.length || '';
+}
+
+function updateStorage() {
+  const total = myFiles.reduce((s,f) => s+f.size, 0);
+  document.getElementById('storage-val').textContent = fmt(total) + ' utilisés';
+  // show bar relative to 1GB cap for display
+  const pct = Math.min(100, (total / (1024**3)) * 100);
+  document.getElementById('storage-fill').style.width = pct + '%';
+}
+
+// ── VIEW / FILTER ─────────────────────────────────────────────────────────────
+
+function setView(v) {
+  currentView = v;
+  document.getElementById('nav-my').classList.toggle('active', v==='my');
+  document.getElementById('nav-shared').classList.toggle('active', v==='shared');
+  document.getElementById('btn-add-files').style.display = v==='my' ? 'flex' : 'none';
+  document.getElementById('dropzone').style.display = v==='my' ? 'block' : 'none';
+  document.getElementById('view-title').textContent = v==='my' ? 'Mes fichiers' : 'Fichiers reçus';
+  renderFiles();
+}
+
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderFiles();
+}
+
+function applyFilters() { renderFiles(); }
+
+function filteredFiles() {
+  const files = currentView==='my' ? myFiles : sharedFiles;
+  const q = document.getElementById('search-input').value.toLowerCase();
+  return files.filter(f => {
+    if (!f.name.toLowerCase().includes(q)) return false;
+    if (currentFilter==='image') return f.type.startsWith('image/');
+    if (currentFilter==='video') return f.type.startsWith('video/');
+    if (currentFilter==='audio') return f.type.startsWith('audio/');
+    if (currentFilter==='doc')   return !f.type.startsWith('image/')&&!f.type.startsWith('video/')&&!f.type.startsWith('audio/');
+    return true;
+  });
+}
+
+function renderFiles() {
+  const files = filteredFiles();
+  const grid = document.getElementById('file-grid');
+  const empty = document.getElementById('empty-state');
+
+  document.getElementById('view-count').textContent = files.length + ' fichier' + (files.length!==1?'s':'');
+
+  if (!files.length) {
+    grid.innerHTML = '';
+    empty.style.display = 'block';
+    document.getElementById('empty-icon').textContent = currentView==='my' ? '📂' : '📭';
+    document.getElementById('empty-msg').textContent = currentView==='my' ? 'Aucun fichier. Ajoutez-en un !' : 'Personne ne vous a encore partagé de fichier.';
+    return;
+  }
+  empty.style.display = 'none';
+
+  grid.innerHTML = files.map(f => `
+    <div class="file-card" id="card-${f.id}">
+      <div class="file-thumb" onclick="previewFile('${f.id}')">
+        ${f.type.startsWith('image/') ? `<img src="/api/files/${f.id}/thumb" onerror="this.parentElement.innerHTML='<span class=thumb-icon>🖼</span>'" alt="">` : `<span class="thumb-icon">${fileIcon(f.type)}</span>`}
+        ${f.type.startsWith('video/')||f.type.startsWith('audio/') ? '<div class="play-overlay">▶</div>' : ''}
+      </div>
+      <div class="file-body">
+        <div class="file-name" title="${escHtml(f.name)}">${escHtml(f.name)}</div>
+        <div class="file-meta">${fmt(f.size)}</div>
+        ${f.sharedByUsername ? `<div class="file-shared-tag">de @${escHtml(f.sharedByUsername)}</div>` : ''}
+        <div class="file-actions">
+          <button class="act-btn act-dl" onclick="downloadFile('${f.id}','${escHtml(f.name)}')" title="Télécharger">⬇</button>
+          ${currentView==='my' ? `<button class="act-btn act-share" onclick="openShare('${f.id}')" title="Partager">↗</button>
+          <button class="act-btn act-del" onclick="deleteFile('${f.id}')" title="Supprimer">🗑</button>` : ''}
+        </div>
+        <div class="file-date">${fdate(f.uploadedAt)}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// ── UPLOAD ────────────────────────────────────────────────────────────────────
+
+function setupDragDrop() {
+  const dz = document.getElementById('dropzone');
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+  dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag-over'); uploadFiles(e.dataTransfer.files); });
+}
+
+async function uploadFiles(fileList) {
+  if (!fileList.length) return;
+  const prog = document.getElementById('upload-progress');
+  const label = document.getElementById('prog-label');
+  const fill  = document.getElementById('prog-fill');
+
+  prog.classList.add('show');
+  fill.style.width = '0%';
+
+  const fd = new FormData();
+  let totalSize = 0;
+  for (const f of fileList) { fd.append('files', f); totalSize += f.size; }
+
+  label.textContent = `Envoi de ${fileList.length} fichier(s) — ${fmt(totalSize)}…`;
+
+  // Simulate progress during XHR
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', '/api/files');
+  xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+  xhr.upload.onprogress = e => {
+    if (e.lengthComputable) fill.style.width = (e.loaded/e.total*100) + '%';
+  };
+  xhr.onload = async () => {
+    fill.style.width = '100%';
+    if (xhr.status===201) {
+      toast(`${fileList.length} fichier(s) ajouté(s) !`);
+      await loadMyFiles();
+      updateStorage();
+    } else {
+      const d = JSON.parse(xhr.responseText || '{}');
+      toast(d.error || 'Erreur upload', 'error');
+    }
+    setTimeout(() => { prog.classList.remove('show'); fill.style.width='0%'; }, 1000);
+    document.getElementById('file-input').value = '';
+  };
+  xhr.onerror = () => { toast('Erreur réseau', 'error'); prog.classList.remove('show'); };
+  xhr.send(fd);
+}
+
+// ── DOWNLOAD / DELETE ─────────────────────────────────────────────────────────
+
+function downloadFile(id, name) {
+  const a = document.createElement('a');
+  a.href = `/api/files/${id}/download`;
+  a.download = name;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  // Add auth header via fetch + blob for proper auth
+  fetch(`/api/files/${id}/download`, { headers: { Authorization: `Bearer ${token}` } })
+    .then(r => r.blob())
+    .then(blob => {
+      const url = URL.createObjectURL(blob);
+      const a2 = document.createElement('a');
+      a2.href = url; a2.download = name;
+      document.body.appendChild(a2); a2.click(); a2.remove();
+      URL.revokeObjectURL(url);
+    });
+}
+
+async function deleteFile(id) {
+  if (!confirm('Supprimer ce fichier définitivement ?')) return;
+  try {
+    await api('DELETE', `/api/files/${id}`);
+    toast('Fichier supprimé.');
+    await loadMyFiles();
+    updateStorage();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+// ── SHARE ─────────────────────────────────────────────────────────────────────
+
+async function openShare(fileId) {
+  currentShareFileId = fileId;
+  const file = myFiles.find(f => f.id===fileId);
+  document.getElementById('share-filename').textContent = file?.name || '—';
+  document.getElementById('share-input').value = '';
+  document.getElementById('share-err').textContent = '';
+  document.getElementById('autocomplete').classList.remove('show');
+
+  currentShares = await api('GET', `/api/files/${fileId}/shares`).catch(() => []);
+  renderShareList();
+  openModal('share-modal');
+}
+
+function renderShareList() {
+  const el = document.getElementById('share-list');
+  if (!currentShares.length) { el.innerHTML = ''; return; }
+  el.innerHTML = currentShares.map(s => `
+    <div class="share-row">
+      <span>@${escHtml(s.toUsername)}</span>
+      <button onclick="removeShare('${s.toUserId}')">Retirer</button>
+    </div>
+  `).join('');
+}
+
+async function removeShare(toUserId) {
+  try {
+    await api('DELETE', `/api/files/${currentShareFileId}/share/${toUserId}`);
+    currentShares = currentShares.filter(s => s.toUserId!==toUserId);
+    renderShareList();
+    toast('Partage retiré.');
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+let searchTimer;
+function searchUsers() {
+  clearTimeout(searchTimer);
+  const q = document.getElementById('share-input').value.trim();
+  if (q.length < 2) { document.getElementById('autocomplete').classList.remove('show'); return; }
+  searchTimer = setTimeout(async () => {
+    const users = await api('GET', `/api/users/search?q=${encodeURIComponent(q)}`).catch(() => []);
+    const ac = document.getElementById('autocomplete');
+    if (!users.length) { ac.classList.remove('show'); return; }
+    ac.innerHTML = users.map(u => `<div class="autocomplete-item" onclick="selectUser('${u.username}')">@${escHtml(u.username)}</div>`).join('');
+    ac.classList.add('show');
+  }, 250);
+}
+
+function selectUser(username) {
+  document.getElementById('share-input').value = username;
+  document.getElementById('autocomplete').classList.remove('show');
+}
+
+async function confirmShare() {
+  const target = document.getElementById('share-input').value.trim();
+  const errEl = document.getElementById('share-err');
+  errEl.textContent = '';
+  if (!target) { errEl.textContent = 'Entrez un nom d\'utilisateur.'; return; }
+  try {
+    const share = await api('POST', `/api/files/${currentShareFileId}/share`, { toUsername: target });
+    currentShares.push(share);
+    renderShareList();
+    document.getElementById('share-input').value = '';
+    toast(`Partagé avec @${target} !`);
+  } catch(e) { errEl.textContent = e.message; }
+}
+
+// ── PREVIEW ───────────────────────────────────────────────────────────────────
+
+async function previewFile(id) {
+  const file = [...myFiles,...sharedFiles].find(f => f.id===id);
+  if (!file) return;
+  document.getElementById('preview-name').textContent = file.name;
+  const body = document.getElementById('preview-body');
+  body.innerHTML = '<div class="spinner"></div>';
+  openModal('preview-modal');
+
+  if (file.type.startsWith('image/')||file.type.startsWith('video/')||file.type.startsWith('audio/')) {
+    const r = await fetch(`/api/files/${id}/download`, { headers: { Authorization: `Bearer ${token}` } });
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    if (file.type.startsWith('image/')) body.innerHTML = `<img src="${url}" alt="">`;
+    else if (file.type.startsWith('video/')) body.innerHTML = `<video src="${url}" controls autoplay></video>`;
+    else body.innerHTML = `<audio src="${url}" controls autoplay></audio>`;
+  } else {
+    body.innerHTML = `<div style="text-align:center;padding:40px"><div style="font-size:64px;margin-bottom:16px">${fileIcon(file.type)}</div><p style="color:var(--muted);font-size:14px">Aperçu non disponible pour ce type de fichier.</p><button class="btn-primary" style="width:auto;margin-top:16px;padding:10px 24px" onclick="downloadFile('${id}','${escHtml(file.name)}')">Télécharger</button></div>`;
+  }
+}
+
+// ── MODALS ────────────────────────────────────────────────────────────────────
+
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-backdrop').forEach(el => {
+  el.addEventListener('click', e => { if (e.target===el) closeModal(el.id); });
+});
+
+// ── LOGOUT ────────────────────────────────────────────────────────────────────
+
+function logout() {
+  token = ''; currentUser = null; myFiles = []; sharedFiles = [];
+  localStorage.removeItem('cv_token');
+  document.getElementById('app-screen').classList.remove('visible');
+  document.getElementById('auth-screen').style.display = 'flex';
+  document.getElementById('f-username').value = '';
+  document.getElementById('f-password').value = '';
+  document.getElementById('auth-err').classList.remove('show');
+}
+
+// ── AUTO-LOGIN ────────────────────────────────────────────────────────────────
+
+if (token) startApp();
+</script>
+</body>
+</html>
